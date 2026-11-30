@@ -98,6 +98,10 @@ app/build/outputs/apk/app/debug/legado_app_<versionName>.apk
 - 共 13 项可覆盖上述静态值（仅作用于 `TagSelectDialog`）：`showTagGroupTitle`（默认 true，关闭时过滤 Group 项）、`tagGroupTextSize` / `tagTextSize`（14sp，8–30sp）、`tagGroupBackgroundColor` / `tagSelectedBackgroundColor`（默认跟随主题 `background_menu`）、`tagNameBackgroundColor`（默认透明）、`tagBoxPaddingHorizontal`（3dp）/ `tagBoxPaddingVertical`（2dp）（0–20dp）、`tagBoxCornerRadius`（12dp，0–30dp）、`tagBoxBorder`（0dp，0–10dp）、`tagBoxMargin`（2dp，0–20dp）、`tagDividerMarginTop` / `tagDividerMarginBottom`（0dp，0–30dp）。`TagSelectDialog.textBoxBackground()` 动态生成 `GradientDrawable` 应用圆角/边框/底色（`bg_divider_line` 描边），点击切换选中时同步换背景；分组项与标签项 margin 保持一致，分割线只用上下 margin 在两行空隙里定位（超出空隙时贴分组标题），避免同行分组名与标签名上下错位；注意 `setPadding` 顺序是 `(左右, 上下, 左右, 上下)`。
 - 标签配置页工具栏：`menu_clear_invalid`（清理标签）与 `menu_tag_select_style` 都在三点菜单；`menu_add_group` 是加号左侧的带圈加号（`ic_add_circle`），点击弹 `TagGroupEditDialog()` 新增分组。分组标题行右侧的 `tv_group_edit` / `tv_group_del` 只在 `groupId != 0L` 时显示；编辑/删除先 IO 取 `tagGroupDao.getById()` 完整实体再回主线程，避免丢失 `order`。
 - 删除标签：`BookTagDao.deleteAndClearBooks()` 在同一事务里 `update books set tags = tags - :tagId where tags & :tagId > 0`，避免复用 tagId 时旧书「继承」标签；「清理标签」菜单用 `clearInvalidTags()` 清理残留位。
+- 已知问题修复情况（2026-11-30 评审后当日修复，编译通过）：
+  1. 分割线游离横线：已修复——`previousBottom` 找不到上一行 child 时 `continue` 跳过绘制，不再兜底到 0。
+  2. onBind 性能：已修复——三种文字框背景（分组/选中/未选中）在对话框生命周期内 `lazy` 各构建一次并复用（`groupBackground` / `tagBackground` / `selectedBackground`）；颜色不再经 `AppConfig` 默认值参数反复求值。缓存放在对话框层而非 `AppConfig` 进程级常量，避免 `background_menu` 跟随主题的默认值在深浅模式切换后过期。
+  3. 未修复（影响极小）：`TagConfigActivity.editGroup/delGroup` 无点击防抖；分割线绘制 O(groups × children) 嵌套遍历。
 - TXT 目录规则列表页显示每条规则匹配的书籍数：`combine(observeAll(), bookDao.flowAll())` 按本地书 `book.tocUrl == rule.rule` 统计；数量不进 Room 实体，用 `TxtTocRuleAdapter` 内的 `Map<ruleId, count>` + `upCount` payload 局部刷新。
 
 ### 4.3 搜索页输入帮助面板

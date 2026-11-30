@@ -58,24 +58,31 @@ class TagSelectDialog() : BaseDialogFragment(R.layout.dialog_book_tag_picker),
         (resources.displayMetrics.widthPixels * 0.85f).toInt()
     }
 
+    /** 对话框生命周期内设置不变，三种文字框背景各构建一次并复用 */
+    private val groupBackground by lazy { buildTextBoxBackground(AppConfig.tagGroupBackgroundColor) }
+    private val tagBackground by lazy { buildTextBoxBackground(AppConfig.tagNameBackgroundColor) }
+    private val selectedBackground by lazy {
+        buildTextBoxBackground(AppConfig.tagSelectedBackgroundColor)
+    }
+
     /** 按设置生成文字框背景：分组名与选中标签沿用灰色圆角底，border 可单独调节 */
-    private fun textBoxBackground(activated: Boolean, isGroup: Boolean): GradientDrawable {
+    private fun buildTextBoxBackground(color: Int): GradientDrawable {
         val density = resources.displayMetrics.density
         val border = (AppConfig.tagBoxBorder * density).toInt()
         return GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = AppConfig.tagBoxCornerRadius * density
-            setColor(
-                when {
-                    isGroup -> AppConfig.tagGroupBackgroundColor
-                    activated -> AppConfig.tagSelectedBackgroundColor
-                    else -> AppConfig.tagNameBackgroundColor
-                }
-            )
+            setColor(color)
             if (border > 0) {
                 setStroke(border, ContextCompat.getColor(requireContext(), R.color.bg_divider_line))
             }
         }
+    }
+
+    private fun textBoxBackground(activated: Boolean, isGroup: Boolean): GradientDrawable = when {
+        isGroup -> groupBackground
+        activated -> selectedBackground
+        else -> tagBackground
     }
 
     private val adapter by lazy {
@@ -226,13 +233,15 @@ class TagSelectDialog() : BaseDialogFragment(R.layout.dialog_book_tag_picker),
                     val density = resources.displayMetrics.density
                     val dividerTop = (AppConfig.tagDividerMarginTop * density).toInt()
                     val dividerBottom = (AppConfig.tagDividerMarginBottom * density).toInt()
-                    // 上一 flex 行的底部，保证分割线只落在两行之间的空隙里
+                    // 上一 flex 行的底部，保证分割线只落在两行之间的空隙里；
+                    // 找不到上一行（分组行是屏幕第一个可见项且上一行已回收）时跳过，
+                    // 避免兜底到 0 在屏幕顶部画出游离横线
                     val previousBottom = (0 until parent.childCount).mapNotNull { j ->
                         val other = parent.getChildAt(j) ?: return@mapNotNull null
                         if (parent.getChildAdapterPosition(other) < position && other.bottom <= child.top) {
                             other.bottom
                         } else null
-                    }.maxOrNull() ?: 0
+                    }.maxOrNull() ?: continue
                     val lower = previousBottom + dividerTop
                     val upper = child.top - dividerBottom
                     // 上下 margin 之和超过行间距时，贴着分组标题上方绘制，避免压到上一行标签
